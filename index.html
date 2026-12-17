@@ -1054,6 +1054,32 @@
     players.forEach(p => { if (typeof p.active !== 'boolean') p.active = false; });
     function activePlayers() { return players.filter(p => p.active); }
     let matchHistory = JSON.parse(localStorage.getItem('quiz_scoreboard_history') || '[]');
+
+    function importNamesFromHistory() {
+      const existing = new Set(players.map(p => p.name.trim()));
+      let added = false;
+      matchHistory.forEach(m => {
+        (m.results || []).forEach(r => {
+          const key = (r.name || '').trim();
+          if (!key || existing.has(key)) return;
+          existing.add(key);
+          players.push({
+            id: Date.now().toString() + Math.random().toString(36).slice(2, 6),
+            name: key,
+            emoji: r.emoji || EMOJIS[players.length % EMOJIS.length],
+            color: r.color || COLORS[players.length % COLORS.length],
+            photo: r.photo || null,
+            score: 0,
+            active: false
+          });
+          added = true;
+        });
+      });
+      return added;
+    }
+
+    if (importNamesFromHistory()) saveToStorage();
+
     let autoSort = JSON.parse(localStorage.getItem('quiz_scoreboard_autosort') ?? 'true');
     let selectedEmoji = '🦁';
     let selectedColor = '#3b82f6';
@@ -1664,7 +1690,7 @@
           remainingSeconds--;
           updateTimerUI();
           if (remainingSeconds <= 5 && remainingSeconds > 0) {
-            playTone(500, 'sine', 0.2);
+            playTone(500, 'sine', 0.1);
           }
           if (remainingSeconds <= 0) {
             clearInterval(timerInterval);
