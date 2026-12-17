@@ -315,7 +315,7 @@
       color: var(--text-muted);
       font-size: 0.75rem;
       padding: 3px 8px;
-      border-radius: 8px;
+      border-radius: 6px;
       cursor: pointer;
     }
 
@@ -412,9 +412,93 @@
       color: #fff;
     }
 
-    .btn-new-match {
+    .btn-players {
       background: linear-gradient(135deg, #3b82f6, #2563eb);
       color: #fff;
+    }
+
+    .roster-add {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .roster-add .form-input { flex: 1; }
+
+    .roster-add button {
+      padding: 0 14px;
+      border: none;
+      border-radius: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .roster-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 45vh;
+      overflow-y: auto;
+    }
+
+    .roster-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--bg);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      padding: 10px 12px;
+      cursor: pointer;
+    }
+
+    .roster-item.active {
+      border-color: var(--primary);
+      background: rgba(59, 130, 246, 0.15);
+    }
+
+    .roster-check {
+      width: 24px;
+      height: 24px;
+      border-radius: 8px;
+      border: 2px solid var(--surface-light);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      font-weight: 900;
+      color: #fff;
+    }
+
+    .roster-item.active .roster-check {
+      background: var(--primary);
+      border-color: var(--primary);
+    }
+
+    .roster-avatar {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.2rem;
+      background: var(--surface);
+      border: 2px solid var(--border-color, #3b82f6);
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+
+    .roster-avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+    .roster-name { flex: 1; font-weight: 800; }
+
+    .roster-del {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 1rem;
+      cursor: pointer;
     }
 
     .bottom-bar { gap: 6px; }
@@ -830,8 +914,8 @@
   <div class="bottom-bar">
     <button class="btn-save-round" onclick="openSaveMatchModal()">💾 حفظ النتيجة</button>
     <button class="btn-podium" onclick="showPodium()">🥇 التتويج</button>
+    <button class="btn-players" onclick="openRosterModal()">👥 المتسابقون</button>
     <button class="btn-reset-scores" onclick="resetAllScores()">🔄 تصفير</button>
-    <button class="btn-new-match" onclick="startNewMatch()">🆕 مسابقة جديدة</button>
   </div>
 
   <!-- Add / Edit Player Modal -->
@@ -884,7 +968,7 @@
       <div class="form-group">
         <label style="display:flex; align-items:center; gap:8px; cursor:pointer; color:#fff;">
           <input type="checkbox" id="resetAfterSaveCheck" checked style="width:18px; height:18px;" />
-          مسح الأسماء الحالية بعد الحفظ (تبقى النتيجة في السجل)
+          إنهاء المسابقة واختيار أسماء جديدة (تبقى الأسماء محفوظة)
         </label>
       </div>
       <div class="modal-btns">
@@ -911,6 +995,22 @@
 
       <div class="modal-btns">
         <button class="btn-cancel" onclick="closeHistoryModal()">إغلاق</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Roster Modal -->
+  <div class="modal-overlay" id="rosterModal">
+    <div class="modal">
+      <h2>👥 اختر متسابقين المسابقة</h2>
+      <p style="text-align:center; color:var(--text-muted); font-size:0.85rem; margin-bottom:12px;">اضغط على الاسم لإضافته أو إزالته. الأسماء الباقية تظل محفوظة للمسابقات القادمة.</p>
+      <div class="roster-add">
+        <input type="text" id="rosterNameInput" class="form-input" placeholder="أضف اسم جديد..." maxlength="25" />
+        <button class="btn-save" onclick="addRosterName()">➕ إضافة</button>
+      </div>
+      <div class="roster-list" id="rosterList"></div>
+      <div class="modal-btns">
+        <button class="btn-save" onclick="closeRosterModal()">تم</button>
       </div>
     </div>
   </div>
@@ -951,6 +1051,8 @@
     const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#a855f7', '#ec4899', '#06b6d4'];
 
     let players = JSON.parse(localStorage.getItem('quiz_scoreboard_players') || '[]');
+    players.forEach(p => { if (typeof p.active !== 'boolean') p.active = false; });
+    function activePlayers() { return players.filter(p => p.active); }
     let matchHistory = JSON.parse(localStorage.getItem('quiz_scoreboard_history') || '[]');
     let autoSort = JSON.parse(localStorage.getItem('quiz_scoreboard_autosort') ?? 'true');
     let selectedEmoji = '🦁';
@@ -1094,7 +1196,8 @@
           emoji: selectedEmoji,
           color: selectedColor,
           photo: uploadedPhotoBase64,
-          score: 0
+          score: 0,
+          active: true
         });
       }
       saveToStorage();
@@ -1102,11 +1205,20 @@
       renderPlayers();
     }
 
+    function removeFromMatch(id) {
+      const p = players.find(x => x.id === id);
+      if (!p) return;
+      p.active = false;
+      saveToStorage();
+      renderPlayers();
+    }
+
     function deletePlayer(id) {
-      if (!confirm('حذف هذا المتسابق؟')) return;
+      if (!confirm('حذف الاسم نهائياً من القائمة المحفوظة؟')) return;
       players = players.filter(p => p.id !== id);
       saveToStorage();
       renderPlayers();
+      renderRoster();
     }
 
     function addPoints(id, delta, event) {
@@ -1163,21 +1275,71 @@
       renderPlayers();
     }
 
-    function startNewMatch() {
+    function openRosterModal() {
+      renderRoster();
+      document.getElementById('rosterModal').classList.add('active');
+      if (players.length === 0) setTimeout(() => document.getElementById('rosterNameInput').focus(), 100);
+    }
+
+    function closeRosterModal() {
+      document.getElementById('rosterModal').classList.remove('active');
+      renderPlayers();
+    }
+
+    function renderRoster() {
+      const el = document.getElementById('rosterList');
       if (players.length === 0) {
-        openPlayerModal();
+        el.innerHTML = '<div style="text-align:center; padding:16px; color:var(--text-muted); font-size:0.9rem;">لا توجد أسماء محفوظة. أضف اسماً من الأعلى.</div>';
         return;
       }
-      if (!confirm('بدء مسابقة جديدة؟ سيتم مسح جميع الأسماء الحالية (تبقى النتائج المحفوظة في السجل).')) return;
-      players = [];
+      el.innerHTML = players.map(p => {
+        const av = p.photo
+          ? `<img src="${p.photo}" alt="${p.name}" />`
+          : p.emoji;
+        return `
+          <div class="roster-item ${p.active ? 'active' : ''}" onclick="toggleRoster('${p.id}')">
+            <div class="roster-check">${p.active ? '✓' : ''}</div>
+            <div class="roster-avatar" style="--border-color:${p.color}">${av}</div>
+            <div class="roster-name">${p.name}</div>
+            <button class="roster-del" onclick="event.stopPropagation(); deletePlayer('${p.id}')">🗑️</button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleRoster(id) {
+      const p = players.find(x => x.id === id);
+      if (!p) return;
+      p.active = !p.active;
       saveToStorage();
+      renderRoster();
+    }
+
+    function addRosterName() {
+      const input = document.getElementById('rosterNameInput');
+      const name = input.value.trim();
+      if (!name) return;
+      const idx = players.length;
+      players.push({
+        id: Date.now().toString(),
+        name,
+        emoji: EMOJIS[idx % EMOJIS.length],
+        color: COLORS[idx % COLORS.length],
+        photo: null,
+        score: 0,
+        active: true
+      });
+      input.value = '';
+      saveToStorage();
+      renderRoster();
       renderPlayers();
     }
 
     function resetAllScores() {
-      if (players.length === 0) return;
-      if (!confirm('هل تريد تصفير نقاط جميع المتسابقين؟')) return;
-      players.forEach(p => p.score = 0);
+      const act = activePlayers();
+      if (act.length === 0) return;
+      if (!confirm('هل تريد تصفير نقاط المتسابقين في هذه المسابقة؟')) return;
+      act.forEach(p => p.score = 0);
       saveToStorage();
       renderPlayers();
     }
@@ -1185,28 +1347,33 @@
     function renderPlayers() {
       document.getElementById('sortState').textContent = autoSort ? 'تلقائي' : 'يدوي';
       const container = document.getElementById('playersContainer');
+      const act = activePlayers();
 
-      if (players.length === 0) {
+      if (act.length === 0) {
         container.innerHTML = `
           <div class="empty-state">
             <div style="font-size:3rem;">🎯</div>
-            <h3>لا يوجد متسابقون حالياً</h3>
-            <p>أضف أسماء وصور المشاركين لبدء احتساب النقاط</p>
-            <button class="btn-icon btn-add" style="margin:0 auto; padding:12px 24px; font-size:1rem;" onclick="openPlayerModal()">
-              ➕ إضافة أول متسابق
+            <h3>لا يوجد متسابقون في هذه المسابقة</h3>
+            <p>اختر المشاركين من قائمة الأسماء المحفوظة أو أضف اسماً جديداً</p>
+            <button class="btn-icon btn-add" style="margin:0 auto 10px; padding:12px 24px; font-size:1rem;" onclick="openRosterModal()">
+              👥 اختر المتسابقين
+            </button>
+            <br>
+            <button class="btn-icon" style="margin:0 auto; padding:10px 20px; font-size:0.9rem;" onclick="openPlayerModal()">
+              ➕ إضافة اسم جديد
             </button>
           </div>
         `;
         return;
       }
 
-      const sortedByScore = [...players].sort((a, b) => b.score - a.score);
+      const sortedByScore = [...act].sort((a, b) => b.score - a.score);
       const rankMap = {};
       sortedByScore.forEach((p, idx) => {
         rankMap[p.id] = p.score > 0 ? idx + 1 : 0;
       });
 
-      const listToRender = autoSort ? sortedByScore : players;
+      const listToRender = autoSort ? sortedByScore : act;
 
       container.innerHTML = listToRender.map(p => {
         const rank = rankMap[p.id];
@@ -1228,7 +1395,7 @@
                   <div class="player-name">${p.name}</div>
                   <div class="card-actions-mini">
                     <button class="mini-btn" onclick="openPlayerModal('${p.id}')">✏️ تعديل</button>
-                    <button class="mini-btn" onclick="deletePlayer('${p.id}')">🗑️ حذف</button>
+                    <button class="mini-btn" onclick="removeFromMatch('${p.id}')">🚫 إخراج من المسابقة</button>
                   </div>
                 </div>
               </div>
@@ -1253,7 +1420,7 @@
 
     // Save Match to History
     function openSaveMatchModal() {
-      if (players.length === 0) {
+      if (activePlayers().length === 0) {
         alert('أضف متسابقين أولاً لحفظ النتيجة!');
         return;
       }
@@ -1271,7 +1438,7 @@
       const now = new Date();
       const defaultTitle = `مسابقة ${now.toLocaleDateString('ar-SA')}`;
 
-      const sorted = [...players].sort((a, b) => b.score - a.score);
+      const sorted = [...activePlayers()].sort((a, b) => b.score - a.score);
       const topScore = sorted[0]?.score || 0;
 
       const record = {
@@ -1292,7 +1459,7 @@
       matchHistory.unshift(record);
 
       if (shouldReset) {
-        players = [];
+        players.forEach(p => { p.score = 0; p.active = false; });
       }
 
       saveToStorage();
@@ -1444,7 +1611,8 @@
 
     // Random Picker
     function pickRandomPlayer() {
-      if (players.length < 2) {
+      const act = activePlayers();
+      if (act.length < 2) {
         alert('أضف متسابقين اثنين على الأقل لإجراء القرعة!');
         return;
       }
@@ -1452,7 +1620,7 @@
       let current = 0;
       const interval = setInterval(() => {
         document.querySelectorAll('.player-card').forEach(c => c.classList.remove('highlighted'));
-        const randPlayer = players[Math.floor(Math.random() * players.length)];
+        const randPlayer = act[Math.floor(Math.random() * act.length)];
         const card = document.getElementById(`card-${randPlayer.id}`);
         if (card) card.classList.add('highlighted');
         playTone(400 + current * 25, 'sine', 0.06);
@@ -1496,7 +1664,7 @@
           remainingSeconds--;
           updateTimerUI();
           if (remainingSeconds <= 5 && remainingSeconds > 0) {
-            playTone(500, 'sine', 0.1);
+            playTone(500, 'sine', 0.2);
           }
           if (remainingSeconds <= 0) {
             clearInterval(timerInterval);
@@ -1537,11 +1705,12 @@
 
     // Podium
     function showPodium() {
-      if (players.length === 0) {
+      const act = activePlayers();
+      if (act.length === 0) {
         alert('لا يوجد متسابقون لعرض النتائج!');
         return;
       }
-      const sorted = [...players].sort((a, b) => b.score - a.score);
+      const sorted = [...act].sort((a, b) => b.score - a.score);
       const top3 = [sorted[1], sorted[0], sorted[2]];
       const classes = ['bar-2', 'bar-1', 'bar-3'];
       const medals = ['🥈 2', '🥇 1', '🥉 3'];
