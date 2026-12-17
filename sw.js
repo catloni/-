@@ -1,4 +1,4 @@
-const CACHE_NAME = 'quiz-scoreboard-v3';
+const CACHE_NAME = 'quiz-scoreboard-v4';
 const ASSETS = [
   './',
   './index.html',

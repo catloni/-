@@ -315,7 +315,7 @@
       color: var(--text-muted);
       font-size: 0.75rem;
       padding: 3px 8px;
-      border-radius: 6px;
+      border-radius: 8px;
       cursor: pointer;
     }
 
@@ -411,6 +411,14 @@
       background: var(--surface-light);
       color: #fff;
     }
+
+    .btn-new-match {
+      background: linear-gradient(135deg, #3b82f6, #2563eb);
+      color: #fff;
+    }
+
+    .bottom-bar { gap: 6px; }
+    .bottom-bar button { font-size: 0.8rem; padding: 12px 4px; }
 
     /* Modals */
     .modal-overlay {
@@ -823,6 +831,7 @@
     <button class="btn-save-round" onclick="openSaveMatchModal()">💾 حفظ النتيجة</button>
     <button class="btn-podium" onclick="showPodium()">🥇 التتويج</button>
     <button class="btn-reset-scores" onclick="resetAllScores()">🔄 تصفير</button>
+    <button class="btn-new-match" onclick="startNewMatch()">🆕 مسابقة جديدة</button>
   </div>
 
   <!-- Add / Edit Player Modal -->
@@ -875,7 +884,7 @@
       <div class="form-group">
         <label style="display:flex; align-items:center; gap:8px; cursor:pointer; color:#fff;">
           <input type="checkbox" id="resetAfterSaveCheck" checked style="width:18px; height:18px;" />
-          تصفير نقاط المتسابقين بعد الحفظ لبدء مسابقة جديدة
+          مسح الأسماء الحالية بعد الحفظ (تبقى النتيجة في السجل)
         </label>
       </div>
       <div class="modal-btns">
@@ -1154,6 +1163,17 @@
       renderPlayers();
     }
 
+    function startNewMatch() {
+      if (players.length === 0) {
+        openPlayerModal();
+        return;
+      }
+      if (!confirm('بدء مسابقة جديدة؟ سيتم مسح جميع الأسماء الحالية (تبقى النتائج المحفوظة في السجل).')) return;
+      players = [];
+      saveToStorage();
+      renderPlayers();
+    }
+
     function resetAllScores() {
       if (players.length === 0) return;
       if (!confirm('هل تريد تصفير نقاط جميع المتسابقين؟')) return;
@@ -1272,7 +1292,7 @@
       matchHistory.unshift(record);
 
       if (shouldReset) {
-        players.forEach(p => p.score = 0);
+        players = [];
       }
 
       saveToStorage();
